@@ -1,0 +1,79 @@
+{
+  "name": "serverdeck",
+  "productName": "ServerDeck",
+  "version": "1.0.0",
+  "description": "Start, stop and watch all your development servers from one window.",
+  "author": "KrazePlanet",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test --test-timeout=30000 test/*.test.js",
+    "test:app": "node test/app.e2e.js",
+    "release": "node build/release.js",
+    "build": "electron-builder --publish never",
+    "build:win": "electron-builder --win --publish never",
+    "build:mac": "electron-builder --mac --publish never",
+    "build:linux": "electron-builder --linux --publish never"
+  },
+  "build": {
+    "appId": "com.krazeplanet.serverdeck",
+    "copyright": "© 2026 KrazePlanet. All rights reserved.",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "ServerDeck-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "ServerDeck-Portable-${version}.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.developer-tools",
+      "artifactName": "ServerDeck-${version}-mac-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "build/icon.png",
+      "category": "Development",
+      "maintainer": "KrazePlanet",
+      "artifactName": "ServerDeck-${version}-linux.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.66.1"
+  },
+  "dependencies": {
+    "qrcode-generator": "2.0.4"
+  }
+}

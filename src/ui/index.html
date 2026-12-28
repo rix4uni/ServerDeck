@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ServerDeck</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3.300v9.400a.5.5 0 0 0 .77.420l7.200-4.700a.5.5 0 0 0 0-.840l-7.200-4.700A.5.5 0 0 0 5 3.300z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 16 16"><path d="M12.800 8.200a4.800 4.800 0 1 1-1.400-3.600M12.800 2.500v2.600h-2.600"/></symbol>
+  <symbol id="i-open" viewBox="0 0 16 16"><path d="M9.500 3H13v3.500M12.800 3.200 7.500 8.500M11.500 9.500V12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5.500a1 1 0 0 1 1-1h2.500"/></symbol>
+  <symbol id="i-share" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.300"/><path d="M2.700 8h10.600M8 2.700c2 1.900 2 8.700 0 10.600M8 2.700c-2 1.900-2 8.700 0 10.600"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.500" y="5.500" width="7.500" height="7.500" rx="1"/><path d="M10.500 5.500V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v5.500a1 1 0 0 0 1 1h1.500"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3.500v9M3.500 8h9"/></symbol>
+  <symbol id="i-more" viewBox="0 0 16 16"><g fill="currentColor" stroke="none"><circle cx="3.800" cy="8" r="1.150"/><circle cx="8" cy="8" r="1.150"/><circle cx="12.200" cy="8" r="1.150"/></g></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="3.800"/><path d="m9.900 9.900 3.100 3.100"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><path d="M2.500 5h6.200M11.800 5h1.700M2.500 11h1.700M7.300 11h6.200"/><circle cx="10.200" cy="5" r="1.500"/><circle cx="5.700" cy="11" r="1.500"/></symbol>
+  <symbol id="i-update" viewBox="0 0 16 16"><path d="M8 2.500v7.500M4.800 7 8 10.200 11.200 7M3 13.300h10"/></symbol>
+  <symbol id="i-use" viewBox="0 0 16 16"><path d="M3 13V8.500M6.300 13V5M9.700 13v-3M13 13V3"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 16 16"><path d="M6 2.500v3M10 2.500v3M4.500 5.500h7v2.300a3.500 3.500 0 0 1-7 0zM8 11.300v2.200"/></symbol>
+  <symbol id="i-mark" viewBox="0 0 16 16"><g fill="currentColor" stroke="none"><path d="M3 2.100v3.200h6.300L4.200 1.400A.75.750 0 0 0 3 2.100z"/><path d="M3 6.300h7.600l1.900 1.100a.7.7 0 0 1 0 1.200l-1.900 1.100H3z"/><path d="M3 10.700v3.200a.75.750 0 0 0 1.200.7l5.100-3.900z"/></g></symbol>
+</svg>
+
+<div class="app">
+  <aside class="side">
+    <header class="side-top">
+      <svg class="mark"><use href="#i-mark"/></svg><h1>ServerDeck</h1>
+      <button class="icon" id="addBtn" title="Add server (Ctrl+N)" aria-label="Add server"><svg><use href="#i-plus"/></svg></button>
+      <button class="icon" id="moreBtn" title="More" aria-label="More"><svg><use href="#i-more"/></svg></button>
+    </header>
+    <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="Search" aria-label="Search servers" spellcheck="false"><kbd id="searchKey">Ctrl K</kbd></label>
+    <div class="filter" role="group" aria-label="Show">
+      <button data-filter="all" aria-pressed="true">All <span id="nAll">0</span></button>
+      <button data-filter="running" aria-pressed="false">Running <span id="nRun">0</span></button>
+    </div>
+    <nav class="list" id="list" aria-label="Servers"></nav>
+    <footer class="side-foot">
+      <button id="updateBtn" hidden><svg><use href="#i-update"/></svg><span></span></button>
+      <button id="useBtn"><svg><use href="#i-use"/></svg><span>Memory and CPU</span><em id="useState"></em></button>
+      <button id="aiBtn"><svg><use href="#i-plug"/></svg><span>AI access</span><em id="aiState"></em></button>
+      <button id="settingsBtn"><svg><use href="#i-gear"/></svg><span>Settings</span></button>
+    </footer>
+  </aside>
+  <main class="main" id="main"></main>
+</div>
+
+<dialog id="askDlg" aria-labelledby="askTitle">
+  <h2 id="askTitle"></h2>
+  <p id="askText"></p>
+  <div class="actions"><button type="button" class="btn quiet" id="askNo">Cancel</button><button type="button" class="btn" id="askOther"></button><button type="button" class="btn" id="askYes"></button></div>
+</dialog>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>
