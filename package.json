@@ -3,6 +3,11 @@
   "productName": "ServerDeck",
   "version": "1.0.0",
   "description": "Start, stop and watch all your development servers from one window.",
+  "homepage": "https://github.com/rix4uni/ServerDeck",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rix4uni/ServerDeck.git"
+  },
   "author": "KrazePlanet",
   "license": "UNLICENSED",
   "private": true,
@@ -11,11 +16,8 @@
     "start": "electron .",
     "test": "node --test --test-timeout=30000 test/*.test.js",
     "test:app": "node test/app.e2e.js",
-    "release": "node build/release.js",
-    "build": "electron-builder --publish never",
-    "build:win": "electron-builder --win --publish never",
-    "build:mac": "electron-builder --mac --publish never",
-    "build:linux": "electron-builder --linux --publish never"
+    "screenshots": "node build/screenshots.js",
+    "release": "node build/release.js"
   },
   "build": {
     "appId": "com.krazeplanet.serverdeck",
@@ -46,7 +48,7 @@
     "mac": {
       "target": [
         {
-          "target": "dmg",
+          "target": "zip",
           "arch": [
             "x64",
             "arm64"
@@ -55,6 +57,8 @@
       ],
       "icon": "build/icon.png",
       "category": "public.app-category.developer-tools",
+      "identity": "-",
+      "hardenedRuntime": false,
       "artifactName": "ServerDeck-${version}-mac-${arch}.${ext}"
     },
     "linux": {
@@ -66,6 +70,23 @@
       "category": "Development",
       "maintainer": "KrazePlanet",
       "artifactName": "ServerDeck-${version}-linux.${ext}"
+    },
+    "afterPack": "build/sign-mac.js",
+    "npmRebuild": false,
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "libgbm1",
+        "libasound2t64 | libasound2"
+      ]
     }
   },
   "devDependencies": {

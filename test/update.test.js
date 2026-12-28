@@ -7,7 +7,7 @@ const http = require('node:http');
 const path = require('node:path');
 const makeTmp = require('./tmp');
 const { Updates, newer, signList, readList, howInstalled } = require('../src/core/update');
-const release = require('../build/release');
+const release = require('../build/sign');
 
 const tmp = () => makeTmp('update');
 const pair = () => { const k = crypto.generateKeyPairSync('ed25519'); return { secret: k.privateKey, key: k.publicKey.export({ format: 'der', type: 'spki' }).toString('base64') }; };

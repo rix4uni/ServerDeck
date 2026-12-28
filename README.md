@@ -12,6 +12,23 @@ Start, stop and watch all your development servers from one window, on Windows, 
 - [Let an AI app manage it](#let-an-ai-app-manage-it)
 - [Move your list](#move-your-list) to another computer
 
+## Install
+
+Download the file for your system from the [latest release](https://github.com/rix4uni/ServerDeck/releases/latest):
+
+| System | File |
+| --- | --- |
+| Windows | `ServerDeck-Setup-….exe`, or `ServerDeck-Portable-….exe` to run it without installing |
+| macOS, Apple chip (M1 and later) | `ServerDeck-…-mac-arm64.zip` |
+| macOS, Intel | `ServerDeck-…-mac-x64.zip` |
+| Debian, Ubuntu | `ServerDeck-…-linux.deb` |
+| Other Linux | `ServerDeck-…-linux.AppImage`, made executable with `chmod +x` |
+
+The files have no paid certificate from Microsoft or Apple, so the system warns you the first time:
+
+- **Windows:** press **More info**, then **Run anyway**.
+- **macOS:** unpack the file, move ServerDeck to Applications and open it once, then press **Open Anyway** under System Settings > Privacy & Security.
+
 ## Find and add projects
 
 Press **Choose folder** and pick the folder with your projects. Tick the ones you want and add them.
@@ -95,14 +112,6 @@ The MCP server is at `http://127.0.0.1:7391/mcp` (or the next free port) and spe
 - The projects themselves are not in the file.
 - Imported servers never start by themselves. Import only lists from people you trust.
 
-## Updates
-
-ServerDeck looks for a new version when it opens and every 6 hours, downloads it and installs it when you quit. **Update** at the bottom left installs it at once: ServerDeck restarts, and so do the servers that were running. The switch is in the settings.
-
-- Only versions signed by KrazePlanet are installed.
-- The portable `.exe` and the AppImage are replaced in their place and keep their file name.
-- On macOS and with the `.deb` package, ServerDeck tells you about a new version and opens the download page.
-
 ## Good to know
 
 Closing the window keeps the servers running; ServerDeck stays in the notification area. Quitting stops them. Servers that Docker runs in the background go on.
@@ -123,29 +132,19 @@ npm start            # open the app
 npm test             # the engine
 npm run test:app     # the window
 npm run screenshots -- FOLDER  # the pictures on this page, with the servers of that folder
-npm run build:win    # .exe files in dist/ (build:mac on a Mac, build:linux on Linux)
 ```
 
-### Publish a version
+### Create a release
 
-Once, before the first release:
+```
+npm run release
+```
 
-1. Create a public GitHub repository for the finished files. The source code does not have to be in it.
-2. Run `node build/release.js setup OWNER/NAME`. This makes the secret key in `.serverdeck` in your home folder and enters the page and the public key in `package.json`.
-3. Keep a copy of the secret key in a safe place. If it is lost, installed copies accept no new version.
-
-For every version:
-
-1. Raise the version: `npm version 1.0.1 --no-git-tag-version`
-2. Run the tests and build. Put the files of the other systems into `dist/` too.
-3. Run `npm run release`. It signs the files and lists what to upload.
-4. On GitHub, draft a release with the tag it names, upload the files, and publish it when all are there.
-
-`.github/workflows/build.yml` builds all three systems on GitHub. It works when this folder is its own repository.
+This one command builds the files for Windows, macOS and Linux, on any of the three. It needs Node.js and [Docker](https://docs.docker.com/get-started/get-docker/), takes about 5 minutes, and the first time longer. The files are then in `dist/1.0.0`, ready to upload to a GitHub release. For a new version, change `version` in `package.json` first.
 
 | Folder | Content |
 | --- | --- |
-| `src/core` | starting and stopping, ports, finding projects, sharing, updates, the saved list |
+| `src/core` | starting and stopping, ports, finding projects, sharing, the saved list |
 | `src/mcp` | access for AI apps |
 | `src/main` | the desktop window and tray |
 | `src/ui` | what you see |

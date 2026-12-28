@@ -1,65 +1,69 @@
 'use strict';
-// node build/release.js setup OWNER/NAME   once: makes the secret key and enters the releases page
-// node build/release.js                    after a build: signs the files in dist/ as dist/update.json
+// npm run release: builds ServerDeck for Windows, macOS and Linux, on any of them. Needs Docker.
+// The files are in dist/VERSION afterwards. Nothing is uploaded.
+const { spawn, spawnSync, execFileSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
-const { signList, readList, hashOf } = require('../src/core/update');
 
 const ROOT = path.join(__dirname, '..');
-const PLACES = { pkg: path.join(ROOT, 'package.json'), dist: path.join(ROOT, 'dist'), key: path.join(os.homedir(), '.serverdeck', 'release-key.pem') };
+const { version } = require('../package.json');
+const IMAGE = 'node:22-bookworm-slim';
+const SIGNER = {
+  url: 'https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign/0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz',
+  sha256: 'dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002',
+};
 
-const publicOf = (key) => crypto.createPublicKey(key).export({ format: 'der', type: 'spki' }).toString('base64');
-
-function setup(repository, { pkg, key } = PLACES) {
-  if (!/^[\w-]+\/[\w.-]+$/.test(repository || '')) throw new Error('Give the public GitHub repository for the releases, for example: node build/release.js setup OWNER/NAME');
-  const data = JSON.parse(fs.readFileSync(pkg, 'utf8'));
-  const isNew = !fs.existsSync(key);
-  if (isNew) {
-    // With another key, all installed copies would refuse the next version.
-    if (data.updates?.key) throw new Error(`package.json has a public key already, but the secret key is not at ${key}. Copy it back from your backup.`);
-    fs.mkdirSync(path.dirname(key), { recursive: true, mode: 0o700 });
-    fs.writeFileSync(key, crypto.generateKeyPairSync('ed25519').privateKey.export({ format: 'pem', type: 'pkcs8' }), { mode: 0o600, flag: 'wx' });
-  }
-  const own = publicOf(fs.readFileSync(key));
-  if (data.updates?.key && data.updates.key !== own) throw new Error('The public key in package.json belongs to another secret key.');
-  data.updates = { page: `https://github.com/${repository}/releases`, key: own };
-  fs.writeFileSync(pkg, `${JSON.stringify(data, null, 2)}\n`);
-  return { isNew, key, page: data.updates.page };
+function outside() {
+  if (spawnSync('docker', ['version'], { stdio: 'ignore' }).status !== 0) throw new Error('Docker is not running. Install and open Docker Desktop (on Linux: Docker), then try again: https://docs.docker.com/get-started/get-docker/');
+  const out = path.join(ROOT, 'dist', version);
+  fs.rmSync(out, { recursive: true, force: true });
+  fs.mkdirSync(out, { recursive: true });
+  console.log(`Building ServerDeck ${version} for Windows, macOS and Linux. The first time takes longer.`);
+  const owner = process.getuid ? ['-e', `OWNER=${process.getuid()}:${process.getgid()}`] : [];
+  const { status } = spawnSync('docker', ['run', '--rm', '--platform', 'linux/amd64', ...owner,
+    '-v', `${ROOT}:/source:ro`, '-v', `${out}:/out`, '-v', 'serverdeck-build:/root/.cache', IMAGE, 'node', '/source/build/release.js', 'inside'], { stdio: 'inherit' });
+  if (status !== 0) throw new Error('The build failed. The reason is above.');
+  const files = fs.readdirSync(out);
+  console.log(`\nDone. Upload these files from ${out}:\n${files.map((f) => `  ${f}  ${Math.round(fs.statSync(path.join(out, f)).size / 1024 / 1024)} MB`).join('\n')}`);
 }
 
-async function make({ pkg, dist, key } = PLACES) {
-  const { version, updates } = JSON.parse(fs.readFileSync(pkg, 'utf8'));
-  if (!updates?.key) throw new Error('First run: node build/release.js setup OWNER/NAME');
-  if (!fs.existsSync(key)) throw new Error(`The secret key is not at ${key}. Copy it back from your backup.`);
-  const names = {
-    'win-setup-x64': `ServerDeck-Setup-${version}.exe`, 'win-portable-x64': `ServerDeck-Portable-${version}.exe`,
-    'mac-dmg-x64': `ServerDeck-${version}-mac-x64.dmg`, 'mac-dmg-arm64': `ServerDeck-${version}-mac-arm64.dmg`,
-    'linux-appimage-x64': `ServerDeck-${version}-linux.AppImage`, 'linux-deb-x64': `ServerDeck-${version}-linux.deb`,
-  };
-  const files = {};
-  for (const [kind, name] of Object.entries(names)) {
-    const file = path.join(dist, name);
-    if (fs.existsSync(file)) files[kind] = { name, size: fs.statSync(file).size, sha512: await hashOf(file) };
-  }
-  if (!Object.keys(files).length) throw new Error(`There are no files of version ${version} in ${dist}. Build them first.`);
-  const text = signList({ version, files }, fs.readFileSync(key));
-  readList(text, updates.key); // the same check that the installed copies make
-  fs.writeFileSync(path.join(dist, 'update.json'), text);
-  return { version, page: updates.page, names: [...Object.values(files).map((f) => f.name), 'update.json'] };
-}
+// The rest runs in the container. The project is only read there, and copied without node_modules.
+async function inside() {
+  for (const f of ['src', 'build', 'package.json', 'package-lock.json']) fs.cpSync(`/source/${f}`, `/app/${f}`, { recursive: true });
+  const run = (name, command) => new Promise((ok) => {
+    let log = '';
+    const child = spawn('sh', ['-c', command], { cwd: '/app', env: { ...process.env, RCODESIGN: '/signer/rcodesign', npm_config_update_notifier: 'false' } });
+    for (const out of [child.stdout, child.stderr]) out.on('data', (d) => { log += d; });
+    child.on('close', (code) => { console.log(code ? `${log}\n${name}: failed` : `${name}: done`); ok(!code); });
+  });
+  const all = async (jobs) => { if ((await Promise.all(jobs)).includes(false)) throw new Error('Not everything worked.'); };
+  await all([
+    run('Tools', 'echo force-unsafe-io > /etc/dpkg/dpkg.cfg.d/fast && apt-get update -qq && apt-get install -y -qq --no-install-recommends xz-utils binutils'), // for the .deb
+    run('Packages', 'npm ci --ignore-scripts --no-audit --no-fund --cache /root/.cache/npm'),
+  ]);
 
-if (require.main === module) {
-  (async () => {
-    if (process.argv[2] === 'setup') {
-      const r = setup(process.argv[3]);
-      console.log(`Updates come from ${r.page}\n${r.isNew ? 'New secret key' : 'Secret key'}: ${r.key}\nKeep a copy of it in a safe place and never publish it. Without it, installed copies accept no new version.`);
-    } else {
-      const r = await make();
-      console.log(`Signed. On GitHub, make a release with the tag v${r.version} and add these files from dist/:\n  ${r.names.join('\n  ')}\nPublish it only when all files are uploaded.`);
+  const pack = '/root/.cache/signer.tar.gz';
+  const sum = () => crypto.createHash('sha256').update(fs.readFileSync(pack)).digest('hex');
+  if (!fs.existsSync(pack) || sum() !== SIGNER.sha256) {
+    const res = await fetch(SIGNER.url);
+    if (!res.ok) throw new Error(`${SIGNER.url} answered with error ${res.status}.`);
+    fs.writeFileSync(pack, Buffer.from(await res.arrayBuffer()));
+    if (sum() !== SIGNER.sha256) throw new Error('The program that signs the Mac app is not the expected one.');
+  }
+  fs.mkdirSync('/signer');
+  execFileSync('tar', ['-xzf', pack, '-C', '/signer', '--strip-components=1']);
+
+  // the three systems at the same time
+  const systems = { Windows: 'win', macOS: 'mac', Linux: 'linux' };
+  await all(Object.entries(systems).map(([name, dir]) => run(name, `node --require ./build/no-wine.js node_modules/electron-builder/cli.js --${dir} -c.directories.output=dist/${dir} --publish never`)));
+  for (const system of Object.values(systems)) {
+    for (const f of fs.readdirSync(`/app/dist/${system}`)) {
+      if (!/\.(exe|zip|AppImage|deb)$/.test(f)) continue;
+      fs.copyFileSync(`/app/dist/${system}/${f}`, `/out/${f}`);
+      if (process.env.OWNER) fs.chownSync(`/out/${f}`, ...process.env.OWNER.split(':').map(Number));
     }
-  })().catch((e) => { console.error(e.message); process.exitCode = 1; });
+  }
 }
 
-module.exports = { setup, make };
+(process.argv[2] === 'inside' ? inside() : (async () => outside())()).catch((e) => { console.error(e.message); process.exitCode = 1; });

@@ -18,7 +18,9 @@ test('memory and CPU of a server and everything it started', async (t) => {
   const dir = makeTmp('usage');
   const w = (f, s) => fs.writeFileSync(path.join(dir, f), s);
   w('big.js', 'global.b = Buffer.alloc(200 * 1024 * 1024, 1); console.log("full"); setTimeout(() => process.exit(), 15000)');
-  w('busy.js', 'console.log("busy"); const go = () => { const end = Date.now() + 50; while (Date.now() < end); setImmediate(go); }; go()');
+  // It notes the CPU time it really got: on a busy computer that is less than a whole core.
+  w('busy.js', 'console.log("busy"); const go = () => { const end = Date.now() + 50; while (Date.now() < end); const c = process.cpuUsage(); require("fs").appendFileSync("got.txt", Date.now() + " " + (c.user + c.system) / 1000 + "\\n"); setImmediate(go); }; go()');
+  const got = () => fs.readFileSync(path.join(dir, 'got.txt'), 'utf8').split('\n').at(-2).split(' ').map(Number);
   // The one in the middle ends, as npm scripts can do. The grandchild still belongs to the server.
   w('parent.js', `const { spawn } = require('child_process'); spawn(process.execPath, ['busy.js'], { stdio: 'inherit' });
 const m = spawn(process.execPath, ['-e', "require('child_process').spawn(process.execPath, ['big.js'], { stdio: 'inherit', detached: true, windowsHide: true }); setTimeout(() => process.exit(), 4000)"], { stdio: 'inherit' }); m.on('exit', () => console.log('middle gone'));`);
@@ -34,13 +36,16 @@ const m = spawn(process.execPath, ['-e', "require('child_process').spawn(process
 
   await usage.sample();
   assert.equal(usage.snapshot()[servers[0].id].cpu, null, 'one look cannot tell the CPU');
+  const first = got();
   await sleep(1500);
   await usage.sample();
+  const last = got();
   const [a, b] = servers.map((s) => usage.snapshot()[s.id]);
   const core = 100 / os.cpus().length;
+  const real = ((last[1] - first[1]) / (last[0] - first[0])) * core;
   assert.ok(a.memory > 200 * MB && a.memory < 700 * MB, `memory ${a.memory / MB}`);
   assert.ok(b.memory > 5 * MB && b.memory < 120 * MB, `memory ${b.memory / MB}`);
-  assert.ok(a.cpu > core * 0.4 && a.cpu < core * 1.6, `cpu ${a.cpu} of ${core}`);
+  assert.ok(a.cpu > real * 0.5 && a.cpu < real * 1.5 + core * 0.1, `cpu ${a.cpu}, really ${real}`);
   assert.ok(b.cpu < core * 0.2, `cpu ${b.cpu}`);
   assert.ok(a.processes >= 4 && b.processes >= 1);
 
